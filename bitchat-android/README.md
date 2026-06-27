@@ -1,308 +1,186 @@
+<h1 align="center">SYNC</h1>
+
+<p align="center"><strong>An off-grid disaster communication network that turns any cry for help into a structured, location-aware alert — powered by Google Gemini and a serverless Bluetooth mesh.</strong></p>
+
 <p align="center">
-    <img src="https://github.com/user-attachments/assets/188c42f8-d249-4a72-b27a-e2b4f10a00a8" alt="Bitchat Android Logo" width="480">
+  <em>When the towers fall, the network lives on.</em>
 </p>
 
-> [!WARNING]
-> This software has not received external security review and may contain vulnerabilities and may not necessarily meet its stated security goals. Do not use it for sensitive use cases, and do not rely on its security until it has been reviewed. Work in progress.
+---
 
-# bitchat for Android
+## The Problem
 
-A secure, decentralized, peer-to-peer messaging app that works over Bluetooth mesh networks. No internet required for mesh chats, no servers, no phone numbers - just pure encrypted communication. Bitchat also supports geohash channels, which use an internet connection to connect you with others in your geographic area.
+Japan experiences thousands of earthquakes every year. A major quake rarely arrives alone — it brings fires, structural collapse, flooding, and prolonged power and cellular outages in its wake. In exactly the moments when people most need to coordinate, call for rescue, and warn their neighbors, the infrastructure they rely on is gone:
 
-This is the **Android port** of the original [bitchat iOS app](https://github.com/jackjackbits/bitchat), maintaining 100% protocol compatibility for cross-platform communication.
+- **Cell towers go down or saturate.** Voice and data networks fail precisely when everyone tries to use them at once.
+- **Power is cut.** Wi-Fi routers, cell base stations, and the internet backbone in an affected area go dark.
+- **Help is fragmented.** Someone trapped under debris, a neighbor who smells gas, a parent looking for a child — each is shouting into a void with no shared channel to reach the people physically around them.
 
-## Install bitchat
+Disaster response in the first hours is overwhelmingly *local*. The people who can actually help you are usually within a few hundred meters. **SYNC** is built for that reality: a communication layer that needs **no internet, no servers, no cell signal, and no phone numbers** to keep a neighborhood talking — and that uses AI to make sure a panicked, half-typed message becomes an alert that everyone nearby instantly understands and can act on.
 
-You can download the latest version of bitchat for Android from the [GitHub Releases page](https://github.com/permissionlesstech/bitchat-android/releases).
+---
 
-Or you can:
+## What SYNC Does
 
-[<img alt="Get it on Google Play" height="60" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"/>](https://play.google.com/store/apps/details?id=com.bitchat.droid)
+SYNC is an Android app that creates a **decentralized Bluetooth mesh network** between nearby phones. Every device is both a sender and a relay, so a single message hops phone-to-phone across a neighborhood without ever touching a tower or a server.
 
-**Instructions:**
+On top of that resilient transport, SYNC adds an **AI emergency layer powered by Google Gemini**. Every message a user types is analyzed — on-device with **Gemini Nano** when possible, or via the **Gemini API** in the cloud when connectivity exists. If the AI determines the message describes a real emergency, SYNC automatically:
 
-1.  **Download the APK:** On your Android device, navigate to the link above and download the latest `.apk` file. Open it.
-2.  **Allow Unknown Sources:** On some devices, before you can install the APK, you may need to enable "Install from unknown sources" in your device's settings. This is typically found under **Settings > Security** or **Settings > Apps & notifications > Special app access**.
-3.  **Install:** Open the downloaded `.apk` file to begin the installation.
+1. **Classifies the disaster** (earthquake, fire, flood, medical, etc.) and its **severity**.
+2. **Attaches the sender's location** (coordinates + human-readable place name).
+3. **Broadcasts a structured, high-visibility ALERT** across the entire mesh, so everyone nearby — and everyone their phones can relay to — sees a color-coded, mappable danger notice instead of a sentence that's easy to miss.
 
-## License
+A frantic message like *"help the building is on fire we're stuck on the 3rd floor"* becomes a structured **FIRE ALERT — CRITICAL**, pinned with a 🔥 banner, the original words, a 📍 location line, and a one-tap **"Open in Maps"** button — propagated to every phone in range and beyond via multi-hop relay.
 
-This project is released into the public domain. See the [LICENSE](LICENSE.md) file for details.
+---
 
-## Features
+## How It Works
 
-- **✅ Cross-Platform Compatible**: Full protocol compatibility with iOS bitchat
-- **✅ Decentralized Mesh Network**: Automatic peer discovery and multi-hop message relay over Bluetooth LE
-- **✅ End-to-End Encryption**: X25519 key exchange + AES-256-GCM for private messages
-- **✅ Channel-Based Chats**: Topic-based group messaging with optional password protection
-- **✅ Store & Forward**: Messages cached for offline peers and delivered when they reconnect
-- **✅ Privacy First**: No accounts, no phone numbers, no persistent identifiers
-- **✅ IRC-Style Commands**: Familiar `/join`, `/msg`, `/who` style interface
-- **✅ Message Retention**: Optional channel-wide message saving controlled by channel owners
-- **✅ Emergency Wipe**: Triple-tap logo to instantly clear all data
-- **✅ Modern Android UI**: Jetpack Compose with Material Design 3
-- **✅ Dark/Light Themes**: Terminal-inspired aesthetic matching iOS version
-- **✅ Battery Optimization**: Adaptive scanning and power management
+### 1. The Mesh: communication without infrastructure
 
-## Android Setup
+SYNC builds on a battle-tested **Bluetooth Low Energy (BLE) mesh** protocol. Each phone simultaneously acts as a **central and a peripheral**, discovering peers automatically and relaying messages on their behalf.
+
+- **No internet, no servers, no SIM required.** The mesh is entirely peer-to-peer.
+- **Multi-hop relay (up to 7 hops).** A message from someone out of your direct Bluetooth range still reaches you if there's a chain of phones between you — extending effective range across an entire block or shelter.
+- **Store & forward.** Messages are cached for peers who are temporarily out of range and delivered when they reconnect — critical when people are moving through a disaster zone.
+- **End-to-end encryption.** Private messages use X25519 key exchange + AES-256-GCM; the mesh is encrypted by design, so coordination stays private even on a public network.
+- **Resilient by construction.** There is no single point of failure. As long as two phones are near each other, SYNC works.
+
+This means a neighborhood can spin up its own communication network the instant a disaster hits — no setup, no signup, no infrastructure.
+
+### 2. The AI: turning panic into actionable alerts with Gemini
+
+A person in danger does not write clean, structured reports. They type fast, in fragments, in their own words, often in the middle of chaos. SYNC uses **Google Gemini** to bridge the gap between *how people actually cry for help* and *what a rescue network needs to act*.
+
+Every outgoing message is passed through `GeminiEmergencyService`, which prompts Gemini to return a strict JSON classification:
+
+```json
+{
+  "isEmergency": true,
+  "disasterType": "earthquake | fire | flood | hurricane | tornado | medical | other",
+  "severity": "low | moderate | critical",
+  "summary": "a short, one-sentence summary of the situation"
+}
+```
+
+Gemini interprets arbitrary natural language — in any phrasing — and decides whether it represents a genuine emergency. If it does, SYNC promotes the message from an ordinary chat line into a **`BitchatAlertPayload`**: a structured, machine-readable alert carrying the disaster type, severity, original message, timestamp, and the sender's resolved location. That payload is then broadcast across the mesh as a special **Alert** message type that every device renders distinctively.
+
+#### Two ways to run Gemini — by design
+
+SYNC is built for the disaster case, where connectivity is unreliable or absent. So it runs Gemini in **two complementary modes**, and prefers the resilient one first:
+
+- **On-device with Gemini Nano (via AICore):** On supported Android devices (API 31+), SYNC runs the classification **entirely on the phone**, with **no internet connection at all**. This is the heart of the disaster use case: even with every tower down and no data signal, the AI still works, locally, on the device in your pocket. SYNC attempts on-device inference *first*.
+- **Gemini API in the cloud (`gemini-2.5-flash`):** When the device can reach the internet (e.g. through a surviving relay, satellite, or restored connectivity), or when on-device inference isn't available, SYNC falls back to the Gemini API for the same structured analysis with a larger model.
+
+This dual-path design means the intelligence layer degrades gracefully: full cloud power when the network is up, full local capability when it's down, and a seamless fallback between them — exactly the robustness a disaster tool demands.
+
+### 3. The Alert: instantly understandable, instantly actionable
+
+When an alert reaches a phone, SYNC doesn't show a plain chat bubble. It renders a dedicated, color-coded alert card:
+
+- **Disaster-specific styling** — 🔥 fire (orange), 🫨 earthquake (brown), 🌊 flood (blue), and more — so the danger type is recognizable at a glance, even in a panic.
+- **The original human message**, preserved so context is never lost.
+- **A 📍 location line** with the resolved place name.
+- **A one-tap "Open in Maps" button** that launches a `geo:` intent straight to the sender's coordinates — so responders and neighbors can navigate to the person in need immediately.
+
+The result: someone half a block away, who would never have noticed a line of text, now sees an unmissable, mappable, categorized emergency — and can move to help.
+
+---
+
+## Why This Matters
+
+- **It works when everything else fails.** No internet, no cell network, no servers, no accounts. SYNC is designed for the exact conditions a major earthquake creates.
+- **It makes communication actionable, not just possible.** Plenty of tools can move bytes. SYNC uses Gemini to ensure that a desperate, messy message becomes a *structured alert with type, severity, and location* — something a whole neighborhood can act on, not just read.
+- **It scales human-to-human help.** By turning every phone into a relay and every cry for help into a broadcast alert, SYNC lets ordinary people warn and assist each other in the critical first hours, before official responders can arrive.
+- **The AI runs where it's needed — on the edge.** Running Gemini Nano on-device means the intelligence travels with the user into the disaster zone, not stranded behind a dead network.
+
+---
+
+## Google Gemini & Google Technologies Used
+
+SYNC is built directly on Google's AI stack:
+
+| Capability | Google Technology | Role in SYNC |
+|---|---|---|
+| Cloud emergency classification | **Gemini API** (`gemini-2.5-flash`, `generativelanguage.googleapis.com`) | Interprets arbitrary messages and returns structured JSON emergency data when online |
+| On-device emergency classification | **Gemini Nano via Android AICore** (`com.google.ai.edge.aicore`) | Runs the same analysis fully offline on-device — the core of the off-grid disaster use case |
+| Structured output | **Gemini JSON response schema** (`responseMimeType: application/json`) | Forces reliable, parseable alert payloads instead of free text |
+| Maps / navigation | **Android `geo:` intents** (Google Maps) | One-tap navigation from an alert directly to the victim's coordinates |
+| Platform | **Android (Jetpack Compose, Material 3)** | Modern, accessible UI for the alert and chat experience |
+
+The Gemini integration lives in [`GeminiEmergencyService.kt`](app/src/main/java/com/bitchat/android/util/GeminiEmergencyService.kt), the alert data model in [`BitchatAlertPayload.kt`](app/src/main/java/com/bitchat/android/model/BitchatAlertPayload.kt), the send-time analysis flow in [`ChatViewModel.kt`](app/src/main/java/com/bitchat/android/ui/ChatViewModel.kt), and the alert UI in [`MessageComponents.kt`](app/src/main/java/com/bitchat/android/ui/MessageComponents.kt).
+
+---
+
+## A Complete, Usable Application
+
+SYNC is not a mockup — it is a fully functional Android app built on a mature, cross-platform mesh foundation, with the AI emergency layer integrated end-to-end:
+
+- **Real Bluetooth LE mesh networking** with automatic peer discovery, multi-hop routing, store-and-forward, and battery-adaptive scanning.
+- **End-to-end encryption** (X25519 + AES-256-GCM for private messages; Ed25519 signatures for authenticity).
+- **Working dual-mode Gemini integration** — on-device Nano with automatic cloud fallback — wired into the live message-send path.
+- **A polished alert experience** with disaster-typed visuals, location display, and one-tap maps navigation.
+- **A modern Jetpack Compose UI** (Material 3, dark/light themes), channels, mentions, and IRC-style commands for everyday coordination.
+- **Privacy by default** — no accounts, no phone numbers, ephemeral messages, and an emergency wipe.
+
+### Configuring the Gemini API key
+
+For cloud analysis, set a Gemini API key in the app's settings (Emergency Alerts section). On supported devices, on-device Gemini Nano works with **no key and no network** at all. The key is stored locally in encrypted preferences and is never committed to the repository.
+
+---
+
+## Build & Run
 
 ### Prerequisites
 
 - **Android Studio**: Arctic Fox (2020.3.1) or newer
-- **Android SDK**: API level 26 (Android 8.0) or higher
-- **Kotlin**: 1.8.0 or newer
-- **Gradle**: 7.0 or newer
+- **Android SDK**: API 26 (Android 8.0) minimum; **API 31+** required for on-device Gemini Nano
+- **A physical Android device** (Bluetooth LE mesh cannot be emulated)
 
-### Build Instructions
+### Steps
 
-1. **Clone the repository:**
+1. **Clone and open the project:**
    ```bash
-   git clone https://github.com/permissionlesstech/bitchat-android.git
-   cd bitchat-android
+   git clone https://github.com/kazukiworld/google-hackathon.git
+   cd google-hackathon/bitchat-android
+   ```
+   Open the `bitchat-android` directory in Android Studio.
+
+2. **Build:**
+   ```bash
+   ./gradlew assembleDebug
    ```
 
-2. **Open in Android Studio:**
-   ```bash
-   # Open Android Studio and select "Open an Existing Project"
-   # Navigate to the bitchat-android directory
-   ```
-
-3. **Build the project:**
-   ```bash
-   ./gradlew build
-   ```
-
-4. **Install on device:**
+3. **Install on a device:**
    ```bash
    ./gradlew installDebug
    ```
 
-### Development Build
-
-For development builds with debugging enabled:
-
-```bash
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Release Build
-
-For production releases:
-
-```bash
-./gradlew assembleRelease
-```
-
-## Android-Specific Requirements
+4. **Try it:** Grant Bluetooth + location permissions, optionally add a Gemini API key in settings, then type a message describing an emergency (e.g. *"there's a fire on the second floor, we're trapped"*) and watch it become a structured, mapped ALERT broadcast across the mesh.
 
 ### Permissions
 
-The app requires the following permissions (automatically requested):
+- **Bluetooth** — core mesh functionality
+- **Location** — required by Android for BLE scanning, and used to geotag alerts
+- **Notifications** — surfacing incoming alerts
 
-- **Bluetooth**: Core BLE functionality
-- **Location**: Required for BLE scanning on Android
-- **Network**: Expand your mesh through public internet relays
-- **Notifications**: Message alerts and background updates
+---
 
-### Hardware Requirements
+## Technical Architecture (at a glance)
 
-- **Bluetooth LE (BLE)**: Required for mesh networking
-- **Android 8.0+**: API level 26 minimum
-- **RAM**: 2GB recommended for optimal performance
+- **Transport:** Bluetooth LE mesh — each device is central + peripheral, TTL-based multi-hop routing (max 7 hops), automatic fragmentation, deduplication, and store-and-forward.
+- **Security:** X25519 key exchange, AES-256-GCM encryption, Ed25519 signatures, ephemeral session keys.
+- **AI layer:** `GeminiEmergencyService` → on-device Gemini Nano (AICore) first, Gemini API (`gemini-2.5-flash`) fallback → strict JSON classification → `BitchatAlertPayload`.
+- **App:** Kotlin, MVVM, Jetpack Compose (Material 3), Kotlin Coroutines & Flow, foreground service for persistent mesh connectivity.
 
-## Usage
+For a deeper architectural reference, see [`AGENTS.md`](AGENTS.md).
 
-### Basic Commands
+---
 
-- `/j #channel` - Join or create a channel
-- `/m @name message` - Send a private message
-- `/w` - List online users
-- `/channels` - Show all discovered channels
-- `/block @name` - Block a peer from messaging you
-- `/block` - List all blocked peers
-- `/unblock @name` - Unblock a peer
-- `/clear` - Clear chat messages
-- `/pass [password]` - Set/change channel password (owner only)
-- `/transfer @name` - Transfer channel ownership
-- `/save` - Toggle message retention for channel (owner only)
+## Credits
 
-### Getting Started
+SYNC's resilient mesh transport is built on the open-source **bitchat** project ([iOS](https://github.com/jackjackbits/bitchat) / [Android](https://github.com/permissionlesstech/bitchat-android)), released into the public domain. SYNC extends that foundation with a Google Gemini–powered emergency detection and alerting layer purpose-built for disaster response.
 
-1. **Install the app** on your Android device (requires Android 8.0+)
-2. **Grant permissions** for Bluetooth and location when prompted
-3. **Launch bitchat** - it will auto-start mesh networking
-4. **Set your nickname** or use the auto-generated one
-5. **Connect automatically** to nearby iOS and Android bitchat users
-6. **Join a channel** with `/j #general` or start chatting in public
-7. **Messages relay** through the mesh network to reach distant peers
+## License
 
-### Android UI Features
-
-- **Jetpack Compose UI**: Modern Material Design 3 interface
-- **Dark/Light Themes**: Terminal-inspired aesthetic matching iOS
-- **Haptic Feedback**: Vibrations for interactions and notifications
-- **Adaptive Layout**: Optimized for various Android screen sizes
-- **Message Status**: Real-time delivery and read receipts
-- **RSSI Indicators**: Signal strength colors for each peer
-
-### Channel Features
-
-- **Password Protection**: Channel owners can set passwords with `/pass`
-- **Message Retention**: Owners can enable mandatory message saving with `/save`
-- **@ Mentions**: Use `@nickname` to mention users (with autocomplete)
-- **Ownership Transfer**: Pass control to trusted users with `/transfer`
-
-## Security & Privacy
-
-### Encryption
-- **Private Messages**: X25519 key exchange + AES-256-GCM encryption
-- **Channel Messages**: Argon2id password derivation + AES-256-GCM
-- **Digital Signatures**: Ed25519 for message authenticity
-- **Forward Secrecy**: New key pairs generated each session
-
-### Privacy Features
-- **No Registration**: No accounts, emails, or phone numbers required
-- **Ephemeral by Default**: Messages exist only in device memory
-- **Cover Traffic**: Random delays and dummy messages prevent traffic analysis
-- **Emergency Wipe**: Triple-tap logo to instantly clear all data
-- **Bundled Tor Support**: Built-in Tor network integration for enhanced privacy when internet connectivity is available
-
-## Performance & Efficiency
-
-### Message Compression
-- **LZ4 Compression**: Automatic compression for messages >100 bytes
-- **30-70% bandwidth savings** on typical text messages
-- **Smart compression**: Skips already-compressed data
-
-### Battery Optimization
-- **Adaptive Power Modes**: Automatically adjusts based on battery level
-  - Performance mode: Full features when charging or >60% battery
-  - Balanced mode: Default operation (30-60% battery)
-  - Power saver: Reduced scanning when <30% battery
-  - Ultra-low power: Emergency mode when <10% battery
-- **Background efficiency**: Automatic power saving when app backgrounded
-- **Configurable scanning**: Duty cycle adapts to battery state
-
-### Network Efficiency
-- **Optimized Bloom filters**: Faster duplicate detection with less memory
-- **Message aggregation**: Batches small messages to reduce transmissions
-- **Adaptive connection limits**: Adjusts peer connections based on power mode
-
-## Technical Architecture
-
-### Binary Protocol
-bitchat uses an efficient binary protocol optimized for Bluetooth LE:
-- Compact packet format with 1-byte type field
-- TTL-based message routing (max 7 hops)
-- Automatic fragmentation for large messages
-- Message deduplication via unique IDs
-
-### Mesh Networking
-- Each device acts as both client and peripheral
-- Automatic peer discovery and connection management
-- Store-and-forward for offline message delivery
-- Adaptive duty cycling for battery optimization
-
-### Android-Specific Optimizations
-- **Coroutine Architecture**: Asynchronous operations for mesh networking
-- **Kotlin Coroutines**: Thread-safe concurrent mesh operations
-- **EncryptedSharedPreferences**: Secure storage for user settings
-- **Lifecycle-Aware**: Proper handling of Android app lifecycle
-- **Battery Optimization**: Foreground service and adaptive scanning
-
-## Android Technical Architecture
-
-### Core Components
-
-1. **BitchatApplication.kt**: Application-level initialization and dependency injection
-2. **MainActivity.kt**: Main activity handling permissions and UI hosting
-3. **ChatViewModel.kt**: MVVM pattern managing app state and business logic
-4. **BluetoothMeshService.kt**: Core BLE mesh networking (central + peripheral roles)
-5. **EncryptionService.kt**: Cryptographic operations using BouncyCastle
-6. **BinaryProtocol.kt**: Binary packet encoding/decoding matching iOS format
-7. **ChatScreen.kt**: Jetpack Compose UI with Material Design 3
-
-### Dependencies
-
-- **Jetpack Compose**: Modern declarative UI
-- **BouncyCastle**: Cryptographic operations (X25519, Ed25519, AES-GCM)
-- **Nordic BLE Library**: Reliable Bluetooth LE operations
-- **Kotlin Coroutines**: Asynchronous programming
-- **LZ4**: Message compression (when enabled)
-- **EncryptedSharedPreferences**: Secure local storage
-
-### Binary Protocol Compatibility
-
-The Android implementation maintains 100% binary protocol compatibility with iOS:
-- **Header Format**: Identical 13-byte header structure
-- **Packet Types**: Same message types and routing logic
-- **Encryption**: Identical cryptographic algorithms and key exchange
-- **UUIDs**: Same Bluetooth service and characteristic identifiers
-- **Fragmentation**: Compatible message fragmentation for large content
-
-## Publishing to Google Play
-
-### Preparation
-
-1. **Update version information:**
-   ```kotlin
-   // In app/build.gradle.kts
-   defaultConfig {
-       versionCode = 2  // Increment for each release
-       versionName = "1.1.0"  // User-visible version
-   }
-   ```
-
-2. **Create a signed release build:**
-   ```bash
-   ./gradlew assembleRelease
-   ```
-
-3. **Generate app bundle (recommended for Play Store):**
-   ```bash
-   ./gradlew bundleRelease
-   ```
-
-### Play Store Requirements
-
-- **Target API**: Latest Android API (currently 34)
-- **Privacy Policy**: Required for apps requesting sensitive permissions
-- **App Permissions**: Justify Bluetooth and location usage
-- **Content Rating**: Complete questionnaire for age-appropriate content
-
-### Distribution
-
-- **Google Play Store**: Main distribution channel
-- **F-Droid**: For open-source distribution
-- **Direct APK**: For testing and development
-
-## Cross-Platform Communication
-
-This Android port enables seamless communication with the original iOS bitchat app:
-
-- **iPhone ↔ Android**: Full bidirectional messaging
-- **Mixed Groups**: iOS and Android users in same channels
-- **Feature Parity**: All commands and encryption work across platforms
-- **Protocol Sync**: Identical message format and routing behavior
-
-**iOS Version**: For iPhone/iPad users, get the original bitchat at [github.com/jackjackbits/bitchat](https://github.com/jackjackbits/bitchat)
-
-## Contributing
-
-Contributions are welcome! Key areas for enhancement:
-
-1. **Performance**: Battery optimization and connection reliability
-2. **UI/UX**: Additional Material Design 3 features
-3. **Security**: Enhanced cryptographic features
-4. **Testing**: Unit and integration test coverage
-5. **Documentation**: API documentation and development guides
-
-## Support & Issues
-
-- **Bug Reports**: [Create an issue](../../issues) with device info and logs
-- **Feature Requests**: [Start a discussion](https://github.com/orgs/permissionlesstech/discussions)
-- **Security Issues**: Email security concerns privately
-- **iOS Compatibility**: Cross-reference with [original iOS repo](https://github.com/jackjackbits/bitchat)
-
-For iOS-specific issues, please refer to the [original iOS bitchat repository](https://github.com/jackjackbits/bitchat).
+This project is released into the public domain. See [LICENSE.md](LICENSE.md) for details.
